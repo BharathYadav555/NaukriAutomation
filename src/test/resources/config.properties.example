@@ -4,3 +4,13 @@ naukri.password=YOUR_PASSWORD_HERE
 resume.folder=C:\\Users\\YOUR_USERNAME\\Documents\\NaukriAutomation\\resumes\\
 screenshot.folder=C:\\Users\\YOUR_USERNAME\\Documents\\NaukriAutomation\\screenshots\\
 report.folder=C:\\Users\\YOUR_USERNAME\\Documents\\NaukriAutomation\\reports\\
+
+# ===== Wait / timeout settings (all values optional; defaults shown) =====
+# Selenium explicit wait for element visibility/clickability
+wait.explicit.seconds=30
+# Selenium global implicit wait
+wait.implicit.seconds=5
+# Resume-upload confirmation: total time to poll for today's date
+wait.upload.timeout.seconds=90
+# Resume-upload confirmation: interval between polls
+wait.poll.interval.millis=1000

@@ -36,7 +36,9 @@ public final class DriverManager {
         options.setExperimentalOption("excludeSwitches", Collections.singletonList("enable-automation"));
 
         WebDriver driver = new ChromeDriver(options);
-        driver.manage().timeouts().implicitlyWait(Duration.ofSeconds(5));
+        int implicitWaitSeconds = ConfigReader.getInstance()
+                .getIntProperty("wait.implicit.seconds", 5);
+        driver.manage().timeouts().implicitlyWait(Duration.ofSeconds(implicitWaitSeconds));
         DRIVER.set(driver);
         return driver;
     }

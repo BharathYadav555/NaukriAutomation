@@ -5,6 +5,7 @@ import org.openqa.selenium.By;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.support.ui.ExpectedConditions;
+import utils.ConfigReader;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -34,12 +35,16 @@ public class ResumePage extends BasePage {
         input.sendKeys(filePath);
     }
 
-    /** Poll up to 90s until the profile shows today's date next to the resume. */
+    /** Poll until the profile shows today's date next to the resume (configurable timeout/interval). */
     public boolean waitForUploadConfirmation() {
         String todayPadded = new SimpleDateFormat("MMM dd, yyyy", Locale.ENGLISH).format(new Date());
         String todayUnpadded = new SimpleDateFormat("MMM d, yyyy", Locale.ENGLISH).format(new Date());
 
-        long deadline = System.currentTimeMillis() + 90_000L;
+        ConfigReader config = ConfigReader.getInstance();
+        long timeoutMillis = config.getIntProperty("wait.upload.timeout.seconds", 90) * 1000L;
+        int pollIntervalMillis = config.getIntProperty("wait.poll.interval.millis", 1000);
+
+        long deadline = System.currentTimeMillis() + timeoutMillis;
         while (System.currentTimeMillis() < deadline) {
             try {
                 String text = driver.findElement(updateOn).getText();
@@ -50,7 +55,7 @@ public class ResumePage extends BasePage {
                 // element may re-render during upload
             }
             try {
-                Thread.sleep(1000);
+                Thread.sleep(pollIntervalMillis);
             } catch (InterruptedException ie) {
                 Thread.currentThread().interrupt();
                 return false;

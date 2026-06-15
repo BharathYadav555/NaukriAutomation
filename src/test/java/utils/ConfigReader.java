@@ -41,4 +41,22 @@ public final class ConfigReader {
         }
         return value.trim();
     }
+
+    /**
+     * Read an integer property, falling back to {@code defaultValue} when the key
+     * is absent. Used for timing/wait values so older configs without the keys
+     * still run with sensible defaults. Throws if the key exists but isn't an int.
+     */
+    public int getIntProperty(String key, int defaultValue) {
+        String value = properties.getProperty(key);
+        if (value == null || value.trim().isEmpty()) {
+            return defaultValue;
+        }
+        try {
+            return Integer.parseInt(value.trim());
+        } catch (NumberFormatException e) {
+            throw new RuntimeException("Property '" + key + "' must be an integer but was '"
+                    + value.trim() + "'", e);
+        }
+    }
 }
