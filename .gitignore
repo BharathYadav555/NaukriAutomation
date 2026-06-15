@@ -1,0 +1,28 @@
+# ===== Maven =====
+target/
+*.class
+*.jar
+
+# ===== IDE =====
+.idea/
+.vscode/
+*.iml
+
+# ===== Test artifacts =====
+reports/
+screenshots/
+*.log
+
+# ===== Sensitive (do NOT commit credentials / personal data) =====
+config.properties
+
+# Personal resume files (developers add their own locally)
+resumes/*
+!resumes/.gitkeep
+
+# Local Claude Code settings (machine-specific)
+.claude/
+
+# ===== OS =====
+.DS_Store
+Thumbs.db

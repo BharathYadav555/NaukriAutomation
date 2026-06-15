@@ -1,0 +1,6 @@
+naukri.url=https://www.naukri.com
+naukri.email=YOUR_EMAIL_HERE
+naukri.password=YOUR_PASSWORD_HERE
+resume.folder=C:\\Users\\YOUR_USERNAME\\Documents\\NaukriAutomation\\resumes\\
+screenshot.folder=C:\\Users\\YOUR_USERNAME\\Documents\\NaukriAutomation\\screenshots\\
+report.folder=C:\\Users\\YOUR_USERNAME\\Documents\\NaukriAutomation\\reports\\
