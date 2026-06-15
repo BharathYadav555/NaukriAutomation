@@ -76,6 +76,11 @@ Before running the suite, make sure you have:
 4. **Add your resume** — place the resume file you want uploaded inside the `resumes/` folder
    (e.g. `resumes/Resume.pdf`).
 
+   > **Note:** `resumes/CI_SAMPLE_Resume.pdf` is committed for GitHub Actions E2E testing only —
+   > it is a non-personal dummy PDF. Local developers use their own `Resume.pdf`, which is
+   > gitignored. The E2E workflow copies the sample to `Resume.pdf` at runtime so the upload step
+   > has a file to work with.
+
 ## Running the Tests
 
 Run the full suite via Maven:

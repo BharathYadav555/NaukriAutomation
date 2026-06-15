@@ -20,6 +20,9 @@ config.properties
 # Personal resume files (developers add their own locally)
 resumes/*
 !resumes/.gitkeep
+# Sample resume committed for GitHub Actions E2E testing only
+!resumes/CI_SAMPLE_Resume.pdf
+# (resumes/Resume.pdf stays ignored via 'resumes/*' above)
 
 # Local Claude Code settings (machine-specific)
 .claude/

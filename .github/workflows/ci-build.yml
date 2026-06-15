@@ -1,0 +1,43 @@
+name: CI Build
+
+# Fast, credential-free feedback on every push and pull request.
+# Verifies the project compiles and the test sources compile — no browser, no login.
+on:
+  push:
+  pull_request:
+
+# Cancel an in-progress run for the same ref when a new commit arrives.
+concurrency:
+  group: ci-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Compile & Test-Compile (no credentials)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Compile main/test sources
+        run: mvn clean compile
+
+      - name: Compile test sources
+        run: mvn test-compile
+
+      - name: Report result
+        if: always()
+        run: |
+          if [ "${{ job.status }}" = "success" ]; then
+            echo "::notice title=CI Build::BUILD SUCCESS — sources and test sources compiled."
+          else
+            echo "::error title=CI Build::BUILD FAILURE — compilation failed. See logs above."
+          fi

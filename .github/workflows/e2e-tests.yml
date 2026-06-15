@@ -1,0 +1,113 @@
+name: E2E Tests (Manual)
+
+# Live end-to-end run against Naukri. Manual trigger ONLY — never on push.
+# Because Naukri blocks headless Chrome, we run a real Chrome under a virtual
+# display (xvfb). Credentials come from GitHub Secrets and are never printed.
+#
+# Permission note: workflow_dispatch can only be started by users with write
+# access to the repository, so only collaborators/admins can run this.
+on:
+  workflow_dispatch:
+    inputs:
+      notes:
+        description: 'Optional notes for this run (why are you running it?)'
+        required: false
+        default: ''
+
+concurrency:
+  group: e2e-tests
+  cancel-in-progress: false
+
+jobs:
+  e2e:
+    name: Live E2E (xvfb + secrets)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Show run notes
+        if: ${{ inputs.notes != '' }}
+        run: echo "::notice title=E2E run notes::${{ inputs.notes }}"
+
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Set up Chrome
+        uses: browser-actions/setup-chrome@v1
+        with:
+          chrome-version: stable
+
+      - name: Install xvfb (virtual display)
+        run: sudo apt-get update && sudo apt-get install -y xvfb
+
+      - name: Generate config.properties from secrets
+        env:
+          NAUKRI_EMAIL: ${{ secrets.NAUKRI_EMAIL }}
+          NAUKRI_PASSWORD: ${{ secrets.NAUKRI_PASSWORD }}
+        run: |
+          if [ -z "$NAUKRI_EMAIL" ] || [ -z "$NAUKRI_PASSWORD" ]; then
+            echo "::error title=Missing secrets::NAUKRI_EMAIL and/or NAUKRI_PASSWORD are not set in repository Secrets."
+            exit 1
+          fi
+          mkdir -p resumes screenshots reports logs
+          # Heredoc reads secrets from the environment; values are masked and never echoed.
+          cat > src/test/resources/config.properties <<EOF
+          naukri.url=https://www.naukri.com
+          naukri.email=${NAUKRI_EMAIL}
+          naukri.password=${NAUKRI_PASSWORD}
+          resume.folder=${GITHUB_WORKSPACE}/resumes/
+          screenshot.folder=${GITHUB_WORKSPACE}/screenshots/
+          report.folder=${GITHUB_WORKSPACE}/reports/
+          wait.explicit.seconds=30
+          wait.implicit.seconds=5
+          wait.upload.timeout.seconds=90
+          wait.poll.interval.millis=1000
+          EOF
+          echo "config.properties created (contents not printed — contains credentials)."
+
+      - name: Provision sample resume for CI
+        # The real Resume.pdf is gitignored (personal data), so CI uses the committed
+        # non-personal sample. ResumeSteps uploads the newest PDF in resumes/.
+        run: cp resumes/CI_SAMPLE_Resume.pdf resumes/Resume.pdf
+
+      - name: Run E2E tests (Chrome under xvfb)
+        run: xvfb-run -a mvn clean test
+
+      - name: Publish Extent reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: extent-reports
+          path: reports/
+          if-no-files-found: warn
+
+      - name: Publish screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: screenshots/
+          if-no-files-found: warn
+
+      - name: Publish logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: automation-logs
+          path: logs/
+          if-no-files-found: ignore
+
+      - name: Report result
+        if: always()
+        run: |
+          if [ "${{ job.status }}" = "success" ]; then
+            echo "::notice title=E2E Tests::E2E PASSED — see extent-reports / screenshots artifacts."
+          else
+            echo "::error title=E2E Tests::E2E FAILED — failure screenshots are attached to the report and the screenshots artifact."
+          fi
