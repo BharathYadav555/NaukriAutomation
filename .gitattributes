@@ -1,0 +1,29 @@
+# Normalize line endings across platforms.
+# Git stores text files with LF internally; checks out native on each OS.
+* text=auto
+
+# Explicit text files (LF in repo)
+*.java    text
+*.xml     text
+*.feature text
+*.properties text
+*.md      text
+*.json    text
+*.gitignore text
+*.gitattributes text
+
+# Windows-specific scripts keep CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Unix shell scripts keep LF
+*.sh  text eol=lf
+
+# Binary files (never modify / diff)
+*.pdf  binary
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.jar  binary
+*.class binary
