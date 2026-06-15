@@ -11,6 +11,7 @@ target/
 # ===== Test artifacts =====
 reports/
 screenshots/
+logs/
 *.log
 
 # ===== Sensitive (do NOT commit credentials / personal data) =====

@@ -3,12 +3,16 @@ package pages;
 import base.BasePage;
 import org.openqa.selenium.By;
 import org.openqa.selenium.WebDriver;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import utils.ConfigReader;
 
 /**
  * Naukri profile page and its Resume section.
  */
 public class ProfilePage extends BasePage {
+
+    private static final Logger log = LoggerFactory.getLogger(ProfilePage.class);
 
     private final By resumeSection = By.xpath("//div[contains(@class,'attachCV')]");
 
@@ -81,7 +85,9 @@ public class ProfilePage extends BasePage {
         // Wait for the login page to appear and confirm the email field is visible.
         waitForPageLoad();
         if (!verifyLogoutSuccess()) {
+            log.error("Logout verification failed - email field not visible on the login page");
             throw new RuntimeException("Logout failed");
         }
+        log.debug("Logout verified via login-page email field");
     }
 }

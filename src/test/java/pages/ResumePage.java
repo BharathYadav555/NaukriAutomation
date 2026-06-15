@@ -5,6 +5,8 @@ import org.openqa.selenium.By;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.support.ui.ExpectedConditions;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import utils.ConfigReader;
 
 import java.text.SimpleDateFormat;
@@ -20,6 +22,8 @@ import java.util.Locale;
  * today's date -- mirroring the proven Python logic.
  */
 public class ResumePage extends BasePage {
+
+    private static final Logger log = LoggerFactory.getLogger(ResumePage.class);
 
     private final By fileInput = By.id("attachCV");
     private final By resumeName =
@@ -41,18 +45,21 @@ public class ResumePage extends BasePage {
         String todayUnpadded = new SimpleDateFormat("MMM d, yyyy", Locale.ENGLISH).format(new Date());
 
         ConfigReader config = ConfigReader.getInstance();
-        long timeoutMillis = config.getIntProperty("wait.upload.timeout.seconds", 90) * 1000L;
+        long timeoutSeconds = config.getIntProperty("wait.upload.timeout.seconds", 90);
+        long timeoutMillis = timeoutSeconds * 1000L;
         int pollIntervalMillis = config.getIntProperty("wait.poll.interval.millis", 1000);
 
+        log.info("Polling up to {}s for the resume update date to show today", timeoutSeconds);
         long deadline = System.currentTimeMillis() + timeoutMillis;
         while (System.currentTimeMillis() < deadline) {
             try {
                 String text = driver.findElement(updateOn).getText();
                 if (text != null && (text.contains(todayPadded) || text.contains(todayUnpadded))) {
+                    log.debug("Upload confirmed; update date reads '{}'", text);
                     return true;
                 }
-            } catch (Exception ignored) {
-                // element may re-render during upload
+            } catch (Exception e) {
+                log.trace("Update-date element not ready yet (re-rendering): {}", e.getMessage());
             }
             try {
                 Thread.sleep(pollIntervalMillis);
@@ -61,6 +68,7 @@ public class ResumePage extends BasePage {
                 return false;
             }
         }
+        log.warn("Upload confirmation timed out after {}s", timeoutSeconds);
         return false;
     }
 

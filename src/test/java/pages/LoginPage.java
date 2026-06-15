@@ -3,11 +3,15 @@ package pages;
 import base.BasePage;
 import org.openqa.selenium.By;
 import org.openqa.selenium.WebDriver;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Naukri login page (https://www.naukri.com/nlogin/login).
  */
 public class LoginPage extends BasePage {
+
+    private static final Logger log = LoggerFactory.getLogger(LoginPage.class);
 
     private final By emailField = By.id("usernameField");
     private final By passwordField = By.id("passwordField");
@@ -39,6 +43,7 @@ public class LoginPage extends BasePage {
                 return url != null && url.contains("naukri.com") && !url.contains("nlogin");
             });
         } catch (Exception e) {
+            log.warn("Still on the login page after waiting - login not confirmed");
             return false;
         }
     }

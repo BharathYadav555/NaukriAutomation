@@ -4,6 +4,8 @@ import io.github.bonigarcia.wdm.WebDriverManager;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.chrome.ChromeDriver;
 import org.openqa.selenium.chrome.ChromeOptions;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.time.Duration;
 import java.util.Collections;
@@ -19,6 +21,7 @@ import java.util.Collections;
  */
 public final class DriverManager {
 
+    private static final Logger log = LoggerFactory.getLogger(DriverManager.class);
     private static final ThreadLocal<WebDriver> DRIVER = new ThreadLocal<>();
 
     private DriverManager() {
@@ -26,6 +29,7 @@ public final class DriverManager {
     }
 
     public static WebDriver createDriver() {
+        log.info("Setting up ChromeDriver and launching browser");
         WebDriverManager.chromedriver().setup();
 
         ChromeOptions options = new ChromeOptions();
@@ -40,6 +44,7 @@ public final class DriverManager {
                 .getIntProperty("wait.implicit.seconds", 5);
         driver.manage().timeouts().implicitlyWait(Duration.ofSeconds(implicitWaitSeconds));
         DRIVER.set(driver);
+        log.info("ChromeDriver ready (implicit wait {}s)", implicitWaitSeconds);
         return driver;
     }
 
@@ -50,6 +55,7 @@ public final class DriverManager {
     public static void quitDriver() {
         WebDriver driver = DRIVER.get();
         if (driver != null) {
+            log.info("Quitting browser and releasing driver");
             driver.quit();
             DRIVER.remove();
         }

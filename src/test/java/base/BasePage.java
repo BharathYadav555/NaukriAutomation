@@ -9,6 +9,8 @@ import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.WebDriverWait;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import utils.ConfigReader;
 
 import java.io.File;
@@ -18,6 +20,8 @@ import java.time.Duration;
  * Reusable Selenium helpers inherited by every page object.
  */
 public class BasePage {
+
+    private static final Logger log = LoggerFactory.getLogger(BasePage.class);
 
     protected final WebDriver driver;
     protected final WebDriverWait wait;
@@ -51,6 +55,7 @@ public class BasePage {
         try {
             return waitForElement(locator).isDisplayed();
         } catch (Exception e) {
+            log.debug("Element not visible within wait window: {}", locator);
             return false;
         }
     }

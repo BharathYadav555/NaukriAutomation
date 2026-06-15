@@ -7,6 +7,8 @@ import io.cucumber.java.Scenario;
 import org.openqa.selenium.OutputType;
 import org.openqa.selenium.TakesScreenshot;
 import org.openqa.selenium.WebDriver;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import utils.DriverManager;
 import utils.ExtentReportManager;
 
@@ -21,8 +23,11 @@ import java.util.Base64;
  */
 public class Hooks {
 
+    private static final Logger log = LoggerFactory.getLogger(Hooks.class);
+
     @Before
     public void setUp(Scenario scenario) {
+        log.info("===== Starting scenario: {} =====", scenario.getName());
         DriverManager.createDriver();
         ExtentTest test = ExtentReportManager.createTest(scenario.getName());
         test.info("Browser launched for scenario: " + scenario.getName());
@@ -35,6 +40,7 @@ public class Hooks {
 
         if (driver != null) {
             if (scenario.isFailed()) {
+                log.error("Scenario FAILED: {}", scenario.getName());
                 try {
                     byte[] shot = ((TakesScreenshot) driver).getScreenshotAs(OutputType.BYTES);
                     scenario.attach(shot, "image/png", "failure-screenshot");
@@ -43,11 +49,14 @@ public class Hooks {
                         test.addScreenCaptureFromBase64String(
                                 Base64.getEncoder().encodeToString(shot), "Failure Screenshot");
                     }
-                } catch (Exception ignored) {
-                    // screenshot is best-effort
+                } catch (Exception e) {
+                    log.warn("Could not capture failure screenshot: {}", e.getMessage());
                 }
-            } else if (test != null) {
-                test.pass("Scenario PASSED: " + scenario.getName());
+            } else {
+                log.info("Scenario PASSED: {}", scenario.getName());
+                if (test != null) {
+                    test.pass("Scenario PASSED: " + scenario.getName());
+                }
             }
         }
 

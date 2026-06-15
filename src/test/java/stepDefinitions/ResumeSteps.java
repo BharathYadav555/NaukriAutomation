@@ -3,6 +3,8 @@ package stepDefinitions;
 import base.BaseTest;
 import io.cucumber.java.en.And;
 import io.cucumber.java.en.Then;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.testng.Assert;
 import pages.ResumePage;
 import utils.ConfigReader;
@@ -16,6 +18,8 @@ import java.util.Comparator;
 import java.util.Date;
 
 public class ResumeSteps extends BaseTest {
+
+    private static final Logger log = LoggerFactory.getLogger(ResumeSteps.class);
 
     private ResumePage resumePage;
     private String screenshotPath;
@@ -33,6 +37,7 @@ public class ResumeSteps extends BaseTest {
                 .max(Comparator.comparingLong(File::lastModified))
                 .orElseThrow(() -> new RuntimeException("Could not determine newest PDF"));
 
+        log.info("Uploading newest resume '{}' from {}", newest.getName(), folderPath);
         ExtentReportManager.getTest().info("Uploading newest resume: " + newest.getName());
 
         resumePage = new ResumePage(DriverManager.getDriver());
@@ -42,9 +47,13 @@ public class ResumeSteps extends BaseTest {
     @Then("the resume should show todays date")
     public void the_resume_should_show_todays_date() {
         boolean confirmed = resumePage.isUploadSuccessful();
+        if (!confirmed) {
+            log.error("Upload not confirmed - profile did not show today's date within the timeout");
+        }
         Assert.assertTrue(confirmed,
                 "Upload not confirmed - the profile did not show today's date within 90s. "
                         + "Your existing resume is untouched.");
+        log.info("Resume upload confirmed: profile shows '{}'", resumePage.getUploadedFileName());
         ExtentReportManager.getTest()
                 .pass("Resume updated. Profile now shows: " + resumePage.getUploadedFileName());
     }
@@ -54,6 +63,7 @@ public class ResumeSteps extends BaseTest {
         String timestamp = new SimpleDateFormat("yyyyMMdd_HHmmss").format(new Date());
         screenshotPath = resumePage.takeScreenshot("upload_success_" + timestamp);
         Assert.assertTrue(new File(screenshotPath).exists(), "Screenshot was not saved");
+        log.info("Screenshot saved: {}", screenshotPath);
         ExtentReportManager.getTest().pass("Screenshot saved: " + screenshotPath);
         ExtentReportManager.getTest().addScreenCaptureFromPath(screenshotPath, "Upload Success");
     }
@@ -63,6 +73,7 @@ public class ResumeSteps extends BaseTest {
         ExtentReportManager.flush();
         String reportPath = ExtentReportManager.getReportPath();
         Assert.assertNotNull(reportPath, "Extent report path was not initialised");
+        log.info("Extent report generated at: {}", reportPath);
         ExtentReportManager.getTest().info("Extent report generated at: " + reportPath);
     }
 }
