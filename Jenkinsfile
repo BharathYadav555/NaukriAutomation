@@ -32,12 +32,13 @@ pipeline {
                     string(credentialsId: 'NAUKRI_EMAIL',    variable: 'NAUKRI_EMAIL'),
                     string(credentialsId: 'NAUKRI_PASSWORD', variable: 'NAUKRI_PASSWORD')
                 ]) {
-                    bat '''
-                        powershell -Command ^
-                          "(Get-Content src\\test\\resources\\config.properties) ^
-                           -replace '^naukri.email=.*', ('naukri.email=' + $env:NAUKRI_EMAIL) ^
-                           -replace '^naukri.password=.*', ('naukri.password=' + $env:NAUKRI_PASSWORD) ^
-                           | Set-Content src\\test\\resources\\config.properties"
+                    powershell '''
+                        $file = "src\\test\\resources\\config.properties"
+                        $content = Get-Content $file
+                        $content = $content -replace "^naukri\\.email=.*", ("naukri.email=" + $env:NAUKRI_EMAIL)
+                        $content = $content -replace "^naukri\\.password=.*", ("naukri.password=" + $env:NAUKRI_PASSWORD)
+                        $content | Set-Content $file
+                        Write-Host "Credentials injected into config.properties"
                     '''
                 }
             }
