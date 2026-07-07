@@ -2,7 +2,8 @@ pipeline {
     agent any
 
     environment {
-        MVN = 'C:\\Users\\Bharath Yadav\\tools\\apache-maven-3.9.9\\bin\\mvn.cmd'
+        MVN       = 'C:\\Users\\Bharath Yadav\\tools\\apache-maven-3.9.9\\bin\\mvn.cmd'
+        USERS_DIR = 'C:\\NaukriUsers'
     }
 
     triggers {
@@ -12,7 +13,7 @@ pipeline {
     options {
         buildDiscarder(logRotator(numToKeepStr: '10'))
         timestamps()
-        timeout(time: 20, unit: 'MINUTES')
+        timeout(time: 60, unit: 'MINUTES')
     }
 
     stages {
@@ -24,68 +25,113 @@ pipeline {
             }
         }
 
-        stage('Setup') {
-            steps {
-                bat 'if not exist resumes mkdir resumes'
-                bat 'if not exist screenshots mkdir screenshots'
-                bat 'if not exist reports mkdir reports'
-
-                bat 'copy /Y resumes\\CI_SAMPLE_Resume.pdf resumes\\Resume.pdf || echo Sample resume already in place'
-
-                withCredentials([
-                    string(credentialsId: 'NAUKRI_EMAIL',    variable: 'NAUKRI_EMAIL'),
-                    string(credentialsId: 'NAUKRI_PASSWORD', variable: 'NAUKRI_PASSWORD')
-                ]) {
-                    powershell '''
-                        $file = "$env:WORKSPACE\\src\\test\\resources\\config.properties"
-                        $ws = $env:WORKSPACE.Replace('\\', '/')
-                        $content = @"
-naukri.url=https://www.naukri.com
-naukri.email=$env:NAUKRI_EMAIL
-naukri.password=$env:NAUKRI_PASSWORD
-resume.folder=$ws/resumes/
-screenshot.folder=$ws/screenshots/
-report.folder=$ws/reports/
-wait.explicit.seconds=30
-wait.implicit.seconds=5
-wait.upload.timeout.seconds=90
-wait.poll.interval.millis=1000
-"@
-                        [System.IO.File]::WriteAllText($file, $content, [System.Text.UTF8Encoding]::new($false))
-                        Write-Host "config.properties created with injected credentials"
-                    '''
-                }
-            }
-        }
-
         stage('Build') {
             steps {
                 bat '"%MVN%" clean compile test-compile -B'
             }
         }
 
-        stage('Test') {
+        stage('Upload Resumes') {
             steps {
-                bat '"%MVN%" test -B'
-            }
-            post {
-                always {
-                    junit testResults: 'target/surefire-reports/junitreports/*.xml',
-                          allowEmptyResults: true
-                }
-            }
-        }
+                script {
+                    // Get list of user property files
+                    def userFiles = powershell(
+                        script: 'Get-ChildItem "C:\\NaukriUsers\\*.properties" | Select-Object -ExpandProperty FullName',
+                        returnStdout: true
+                    ).trim()
 
-        stage('Report') {
-            steps {
-                publishHTML(target: [
-                    allowMissing         : true,
-                    alwaysLinkToLastBuild: true,
-                    keepAll              : true,
-                    reportDir            : 'reports',
-                    reportFiles          : '*.html',
-                    reportName           : 'Extent Report'
-                ])
+                    if (!userFiles) {
+                        error "No user files found in C:\\NaukriUsers\\ — add at least one .properties file"
+                    }
+
+                    userFiles.split('\r?\n').each { filePath ->
+                        filePath = filePath.trim()
+                        if (!filePath) return
+
+                        def userName = filePath.tokenize('\\').last().replace('.properties', '')
+                        echo "====== Processing: ${userName} ======"
+
+                        // Setup folders
+                        bat 'if not exist resumes mkdir resumes'
+                        bat 'if not exist screenshots mkdir screenshots'
+                        bat 'if not exist reports mkdir reports'
+                        bat 'copy /Y resumes\\CI_SAMPLE_Resume.pdf resumes\\Resume.pdf || echo Resume already in place'
+
+                        // Create config.properties from user file (credentials stay in PS, never logged)
+                        powershell """
+                            \$props = @{}
+                            Get-Content '${filePath}' | ForEach-Object {
+                                if (\$_ -match '^([^#][^=]*)=(.+)') {
+                                    \$props[\$matches[1].Trim()] = \$matches[2].Trim()
+                                }
+                            }
+                            \$ws = \$env:WORKSPACE.Replace('\\\\', '/')
+                            \$config = "naukri.url=https://www.naukri.com`n" +
+                                       "naukri.email=\$(\$props['email'])`n" +
+                                       "naukri.password=\$(\$props['password'])`n" +
+                                       "resume.folder=\$ws/resumes/`n" +
+                                       "screenshot.folder=\$ws/screenshots/`n" +
+                                       "report.folder=\$ws/reports/`n" +
+                                       "wait.explicit.seconds=30`n" +
+                                       "wait.implicit.seconds=5`n" +
+                                       "wait.upload.timeout.seconds=90`n" +
+                                       "wait.poll.interval.millis=1000"
+                            [System.IO.File]::WriteAllText(
+                                "\$env:WORKSPACE\\src\\test\\resources\\config.properties",
+                                \$config,
+                                [System.Text.UTF8Encoding]::new(\$false)
+                            )
+                            Write-Host "Config created for user: ${userName}"
+                        """
+
+                        // Run the test and capture result
+                        def result = bat(script: '"%MVN%" test -B', returnStatus: true)
+
+                        // Read notify email from user file for notification
+                        def notifyEmail = powershell(
+                            script: """
+                                \$props = @{}
+                                Get-Content '${filePath}' | ForEach-Object {
+                                    if (\$_ -match '^([^#][^=]*)=(.+)') {
+                                        \$props[\$matches[1].Trim()] = \$matches[2].Trim()
+                                    }
+                                }
+                                \$props['notify']
+                            """,
+                            returnStdout: true
+                        ).trim()
+
+                        if (result == 0) {
+                            echo "SUCCESS for ${userName}"
+                            mail to: notifyEmail,
+                                 subject: "✅ Naukri Resume Upload SUCCESS — ${userName} — Build #${env.BUILD_NUMBER}",
+                                 body: """\
+Resume uploaded successfully for ${userName}.
+
+Build   : #${env.BUILD_NUMBER}
+Status  : SUCCESS
+Time    : ${new Date()}
+Details : ${env.BUILD_URL}
+
+Your resume is now refreshed and visible to recruiters.
+"""
+                        } else {
+                            echo "FAILED for ${userName}"
+                            mail to: notifyEmail,
+                                 subject: "❌ Naukri Resume Upload FAILED — ${userName} — Build #${env.BUILD_NUMBER}",
+                                 body: """\
+Resume upload failed for ${userName}. Manual action may be required.
+
+Build   : #${env.BUILD_NUMBER}
+Status  : FAILURE
+Time    : ${new Date()}
+Details : ${env.BUILD_URL}
+
+Check the console output for error details.
+"""
+                        }
+                    }
+                }
             }
         }
 
@@ -101,36 +147,6 @@ wait.poll.interval.millis=1000
     post {
         always {
             echo "Build finished — status: ${currentBuild.currentResult}"
-        }
-        success {
-            echo "All tests passed. Extent report and screenshots are archived."
-            mail to: 'bharathyadav55555@gmail.com',
-                 subject: "✅ Naukri Resume Upload SUCCESS — Build #${env.BUILD_NUMBER}",
-                 body: """\
-Resume uploaded successfully on Naukri.
-
-Build   : #${env.BUILD_NUMBER}
-Status  : ${currentBuild.currentResult}
-Time    : ${new Date()}
-Details : ${env.BUILD_URL}
-
-Your resume is now refreshed and visible to recruiters.
-"""
-        }
-        failure {
-            echo "Tests failed. Check the Extent Report and screenshots for details."
-            mail to: 'bharathyadav55555@gmail.com',
-                 subject: "❌ Naukri Resume Upload FAILED — Build #${env.BUILD_NUMBER}",
-                 body: """\
-Resume upload failed on Naukri. Manual action may be required.
-
-Build   : #${env.BUILD_NUMBER}
-Status  : ${currentBuild.currentResult}
-Time    : ${new Date()}
-Details : ${env.BUILD_URL}
-
-Check the console output for the error details.
-"""
         }
     }
 }
