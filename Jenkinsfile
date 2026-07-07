@@ -5,6 +5,10 @@ pipeline {
         MVN = 'C:\\Users\\Bharath Yadav\\tools\\apache-maven-3.9.9\\bin\\mvn.cmd'
     }
 
+    triggers {
+        cron('0 8,12,16 * * *')
+    }
+
     options {
         buildDiscarder(logRotator(numToKeepStr: '10'))
         timestamps()
