@@ -32,14 +32,23 @@ pipeline {
                     string(credentialsId: 'NAUKRI_EMAIL',    variable: 'NAUKRI_EMAIL'),
                     string(credentialsId: 'NAUKRI_PASSWORD', variable: 'NAUKRI_PASSWORD')
                 ]) {
-                    powershell """
-                        \$file = "\$env:WORKSPACE\\src\\test\\resources\\config.properties"
-                        \$content = Get-Content \$file
-                        \$content = \$content -replace "^naukri\\.email=.*", ("naukri.email=" + \$env:NAUKRI_EMAIL)
-                        \$content = \$content -replace "^naukri\\.password=.*", ("naukri.password=" + \$env:NAUKRI_PASSWORD)
-                        \$content | Set-Content \$file
-                        Write-Host "Credentials injected into config.properties"
-                    """
+                    powershell '''
+                        $file = "$env:WORKSPACE\\src\\test\\resources\\config.properties"
+                        $content = @"
+naukri.url=https://www.naukri.com
+naukri.email=$env:NAUKRI_EMAIL
+naukri.password=$env:NAUKRI_PASSWORD
+resume.folder=$env:WORKSPACE\\resumes\\
+screenshot.folder=$env:WORKSPACE\\screenshots\\
+report.folder=$env:WORKSPACE\\reports\\
+wait.explicit.seconds=30
+wait.implicit.seconds=5
+wait.upload.timeout.seconds=90
+wait.poll.interval.millis=1000
+"@
+                        $content | Set-Content $file -Encoding UTF8
+                        Write-Host "config.properties created with injected credentials"
+                    '''
                 }
             }
         }
