@@ -1,9 +1,6 @@
 pipeline {
     agent any
 
-    // Manual trigger only — no SCM polling, no webhooks
-    triggers { }
-
     options {
         buildDiscarder(logRotator(numToKeepStr: '10'))
         timestamps()
