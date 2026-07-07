@@ -34,19 +34,20 @@ pipeline {
                 ]) {
                     powershell '''
                         $file = "$env:WORKSPACE\\src\\test\\resources\\config.properties"
+                        $ws = $env:WORKSPACE.Replace('\\', '/')
                         $content = @"
 naukri.url=https://www.naukri.com
 naukri.email=$env:NAUKRI_EMAIL
 naukri.password=$env:NAUKRI_PASSWORD
-resume.folder=$env:WORKSPACE\\resumes\\
-screenshot.folder=$env:WORKSPACE\\screenshots\\
-report.folder=$env:WORKSPACE\\reports\\
+resume.folder=$ws/resumes/
+screenshot.folder=$ws/screenshots/
+report.folder=$ws/reports/
 wait.explicit.seconds=30
 wait.implicit.seconds=5
 wait.upload.timeout.seconds=90
 wait.poll.interval.millis=1000
 "@
-                        $content | Set-Content $file -Encoding UTF8
+                        [System.IO.File]::WriteAllText($file, $content, [System.Text.UTF8Encoding]::new($false))
                         Write-Host "config.properties created with injected credentials"
                     '''
                 }
