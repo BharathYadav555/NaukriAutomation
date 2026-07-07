@@ -65,7 +65,7 @@ pipeline {
                                     \$props[\$matches[1].Trim()] = \$matches[2].Trim()
                                 }
                             }
-                            \$ws = \$env:WORKSPACE.Replace('\\\\', '/')
+                            \$ws = \$env:WORKSPACE.Replace('\\', '/')
                             \$config = "naukri.url=https://www.naukri.com`n" +
                                        "naukri.email=\$(\$props['email'])`n" +
                                        "naukri.password=\$(\$props['password'])`n" +
