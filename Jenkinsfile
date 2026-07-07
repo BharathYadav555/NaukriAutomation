@@ -104,9 +104,33 @@ wait.poll.interval.millis=1000
         }
         success {
             echo "All tests passed. Extent report and screenshots are archived."
+            mail to: 'bharathyadav55555@gmail.com',
+                 subject: "✅ Naukri Resume Upload SUCCESS — Build #${env.BUILD_NUMBER}",
+                 body: """\
+Resume uploaded successfully on Naukri.
+
+Build   : #${env.BUILD_NUMBER}
+Status  : ${currentBuild.currentResult}
+Time    : ${new Date()}
+Details : ${env.BUILD_URL}
+
+Your resume is now refreshed and visible to recruiters.
+"""
         }
         failure {
             echo "Tests failed. Check the Extent Report and screenshots for details."
+            mail to: 'bharathyadav55555@gmail.com',
+                 subject: "❌ Naukri Resume Upload FAILED — Build #${env.BUILD_NUMBER}",
+                 body: """\
+Resume upload failed on Naukri. Manual action may be required.
+
+Build   : #${env.BUILD_NUMBER}
+Status  : ${currentBuild.currentResult}
+Time    : ${new Date()}
+Details : ${env.BUILD_URL}
+
+Check the console output for the error details.
+"""
         }
     }
 }
