@@ -28,6 +28,7 @@ public class ProfileSteps extends BaseTest {
         ResumePage current = new ResumePage(DriverManager.getDriver());
         String name = current.getUploadedFileName();
         String date = current.getUpdateDateText();
+        RunLog.naukriShowsBefore(name + (date.isEmpty() ? "" : " - " + date));
         RunLog.ok(4, "Profile page opened");
         RunLog.detail("Current resume on Naukri  : "
                 + (name.isEmpty() ? "(could not read the name)" : name)

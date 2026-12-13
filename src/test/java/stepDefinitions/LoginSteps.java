@@ -43,6 +43,7 @@ public class LoginSteps extends BaseTest {
         boolean success = loginPage.isLoginSuccessful();
         if (!success) {
             log.error("Login failed for {} - possible bad credentials or captcha/OTP", email);
+            RunLog.reason("Still on the Naukri login page after waiting - wrong password, or Naukri asked for an OTP/captcha");
         }
         Assert.assertTrue(success,
                 "Login failed. Check credentials in config.properties, or Naukri showed a captcha/OTP.");

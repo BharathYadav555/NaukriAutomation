@@ -49,6 +49,7 @@ public class Hooks {
                 try {
                     byte[] shot = ((TakesScreenshot) driver).getScreenshotAs(OutputType.BYTES);
                     scenario.attach(shot, "image/png", "failure-screenshot");
+                    saveEmailScreenshot(shot);
                     if (test != null) {
                         test.fail("Scenario FAILED: " + scenario.getName());
                         test.addScreenCaptureFromBase64String(
@@ -74,5 +75,17 @@ public class Hooks {
             RunLog.ok(8, "Browser closed");
         }
         RunLog.finish(!scenario.isFailed());
+    }
+
+    /** Keep a copy of the failure screenshot for the notification email. */
+    private void saveEmailScreenshot(byte[] png) {
+        try {
+            java.io.File folder = new java.io.File(
+                    utils.ConfigReader.getInstance().getProperty("screenshot.folder", "screenshots/"));
+            folder.mkdirs();
+            java.nio.file.Files.write(new java.io.File(folder, "email_screenshot.png").toPath(), png);
+        } catch (Exception e) {
+            log.warn("Could not save the screenshot for the email: {}", e.getMessage());
+        }
     }
 }

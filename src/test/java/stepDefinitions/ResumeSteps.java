@@ -33,6 +33,9 @@ public class ResumeSteps extends BaseTest {
         File folder = new File(folderPath);
         File[] pdfs = folder.listFiles((dir, name) -> name.toLowerCase().endsWith(".pdf"));
 
+        if (pdfs == null || pdfs.length == 0) {
+            RunLog.reason("No PDF resume found in " + folderPath);
+        }
         Assert.assertTrue(pdfs != null && pdfs.length > 0,
                 "No PDF files found in resumes folder: " + folderPath);
 
@@ -45,7 +48,10 @@ public class ResumeSteps extends BaseTest {
 
         resumePage = new ResumePage(DriverManager.getDriver());
         uploadedFileName = newest.getName();
+        RunLog.resumeSize(newest.length() / 1024);
+        RunLog.reason("Naukri did not accept the file (the upload box was not found or did not respond)");
         resumePage.uploadResume(newest.getAbsolutePath());
+        RunLog.reason(null);
         RunLog.ok(5, "New resume sent to Naukri at " + RunLog.time(RunLog.now()) + ": "
                 + newest.getName() + " (" + (newest.length() / 1024) + " KB)");
         RunLog.detail("Naukri replaces the old resume automatically - no separate delete step");
@@ -57,6 +63,8 @@ public class ResumeSteps extends BaseTest {
         boolean confirmed = resumePage.isUploadSuccessful(uploadedFileName);
         if (!confirmed) {
             log.error("Upload not confirmed - profile did not show today's date within the timeout");
+            RunLog.reason("Naukri did not show " + uploadedFileName
+                    + " with today's date within 90 seconds - the upload may not have gone through");
         }
         Assert.assertTrue(confirmed,
                 "Upload not confirmed - the profile did not show '" + uploadedFileName
@@ -65,8 +73,17 @@ public class ResumeSteps extends BaseTest {
         log.info("Resume upload confirmed: profile shows '{}'", resumePage.getUploadedFileName());
         java.time.ZonedDateTime confirmedAt = RunLog.now();
         RunLog.markUploaded(uploadedFileName, confirmedAt);
+        String shownName = resumePage.getUploadedFileName();
+        String shownDate = resumePage.getUpdateDateText();
+        RunLog.naukriShowsAfter(shownName + (shownDate.isEmpty() ? "" : " - " + shownDate));
         RunLog.ok(6, "Upload confirmed at " + RunLog.time(confirmedAt) + " - profile now shows "
-                + resumePage.getUploadedFileName() + " (" + resumePage.getUpdateDateText() + ")");
+                + shownName + " (" + shownDate + ")");
+        try {
+            resumePage.takeScreenshot("email_screenshot");
+            RunLog.detail("Screenshot of your Naukri profile saved for the email");
+        } catch (Exception e) {
+            log.warn("Could not take the success screenshot: {}", e.getMessage());
+        }
         ExtentReportManager.getTest()
                 .pass("Resume updated. Profile now shows: " + resumePage.getUploadedFileName());
     }
