@@ -119,9 +119,10 @@ pipeline {
 
                         if (result == 0) {
                             echo "SUCCESS for ${userName}"
-                            mail to: notifyEmail,
-                                 subject: "✅ Naukri Resume Upload SUCCESS — ${userName} — Build #${env.BUILD_NUMBER}",
-                                 body: """\
+                            try {
+                                mail to: notifyEmail,
+                                     subject: "✅ Naukri Resume Upload SUCCESS — ${userName} — Build #${env.BUILD_NUMBER}",
+                                     body: """\
 Resume uploaded successfully for ${userName}.
 
 Build   : #${env.BUILD_NUMBER}
@@ -131,11 +132,17 @@ Details : ${env.BUILD_URL}
 
 Your resume is now refreshed and visible to recruiters.
 """
+                            } catch (err) {
+                                echo "WARNING: notification email not sent (${err.getMessage()}). Check Manage Jenkins > System > E-mail Notification."
+                            }
                         } else {
                             echo "FAILED for ${userName}"
-                            mail to: notifyEmail,
-                                 subject: "❌ Naukri Resume Upload FAILED — ${userName} — Build #${env.BUILD_NUMBER}",
-                                 body: """\
+                            // returnStatus hides the test failure, so mark the build red explicitly
+                            currentBuild.result = 'FAILURE'
+                            try {
+                                mail to: notifyEmail,
+                                     subject: "❌ Naukri Resume Upload FAILED — ${userName} — Build #${env.BUILD_NUMBER}",
+                                     body: """\
 Resume upload failed for ${userName}. Manual action may be required.
 
 Build   : #${env.BUILD_NUMBER}
@@ -145,6 +152,9 @@ Details : ${env.BUILD_URL}
 
 Check the console output for error details.
 """
+                            } catch (err) {
+                                echo "WARNING: notification email not sent (${err.getMessage()}). Check Manage Jenkins > System > E-mail Notification."
+                            }
                         }
                     }
                 }

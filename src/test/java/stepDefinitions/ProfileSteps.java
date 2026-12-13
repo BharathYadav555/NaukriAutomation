@@ -29,9 +29,16 @@ public class ProfileSteps extends BaseTest {
         if (profilePage == null) {
             profilePage = new ProfilePage(DriverManager.getDriver());
         }
-        profilePage.logout();
-        takeScreenshot("logout_success");
-        log.info("Logout successful");
-        ExtentReportManager.getTest().pass("Logged out from Naukri successfully");
+        try {
+            profilePage.logout();
+            takeScreenshot("logout_success");
+            log.info("Logout successful");
+            ExtentReportManager.getTest().pass("Logged out from Naukri successfully");
+        } catch (Exception e) {
+            // The resume is already uploaded and verified by now, and the browser is
+            // closed after the scenario anyway, so a logout hiccup is only a warning.
+            log.warn("Logout could not be verified ({}); continuing - browser will be closed", e.getMessage());
+            ExtentReportManager.getTest().warning("Logout could not be verified: " + e.getMessage());
+        }
     }
 }

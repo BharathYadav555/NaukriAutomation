@@ -23,6 +23,7 @@ public class ResumeSteps extends BaseTest {
 
     private ResumePage resumePage;
     private String screenshotPath;
+    private String uploadedFileName;
 
     @And("I upload the latest resume from resumes folder")
     public void i_upload_the_latest_resume_from_resumes_folder() {
@@ -41,17 +42,19 @@ public class ResumeSteps extends BaseTest {
         ExtentReportManager.getTest().info("Uploading newest resume: " + newest.getName());
 
         resumePage = new ResumePage(DriverManager.getDriver());
+        uploadedFileName = newest.getName();
         resumePage.uploadResume(newest.getAbsolutePath());
     }
 
     @Then("the resume should show todays date")
     public void the_resume_should_show_todays_date() {
-        boolean confirmed = resumePage.isUploadSuccessful();
+        boolean confirmed = resumePage.isUploadSuccessful(uploadedFileName);
         if (!confirmed) {
             log.error("Upload not confirmed - profile did not show today's date within the timeout");
         }
         Assert.assertTrue(confirmed,
-                "Upload not confirmed - the profile did not show today's date within 90s. "
+                "Upload not confirmed - the profile did not show '" + uploadedFileName
+                        + "' with today's date within the timeout. "
                         + "Your existing resume is untouched.");
         log.info("Resume upload confirmed: profile shows '{}'", resumePage.getUploadedFileName());
         ExtentReportManager.getTest()

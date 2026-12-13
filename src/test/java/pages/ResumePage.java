@@ -39,8 +39,13 @@ public class ResumePage extends BasePage {
         input.sendKeys(filePath);
     }
 
-    /** Poll until the profile shows today's date next to the resume (configurable timeout/interval). */
-    public boolean waitForUploadConfirmation() {
+    /**
+     * Poll until the profile shows today's date AND the file we just uploaded.
+     * Checking the date alone gave false passes: after an earlier run the same day,
+     * the date already read "today" before the new upload finished.
+     */
+    public boolean waitForUploadConfirmation(String expectedFileName) {
+        String expectedBase = expectedFileName.replaceAll("(?i)\\.pdf$", "").toLowerCase(Locale.ENGLISH);
         String todayPadded = new SimpleDateFormat("MMM dd, yyyy", Locale.ENGLISH).format(new Date());
         String todayUnpadded = new SimpleDateFormat("MMM d, yyyy", Locale.ENGLISH).format(new Date());
 
@@ -54,8 +59,12 @@ public class ResumePage extends BasePage {
         while (System.currentTimeMillis() < deadline) {
             try {
                 String text = driver.findElement(updateOn).getText();
-                if (text != null && (text.contains(todayPadded) || text.contains(todayUnpadded))) {
-                    log.debug("Upload confirmed; update date reads '{}'", text);
+                String shownName = driver.findElement(resumeName).getText();
+                boolean dateOk = text != null && (text.contains(todayPadded) || text.contains(todayUnpadded));
+                boolean nameOk = shownName != null
+                        && shownName.toLowerCase(Locale.ENGLISH).contains(expectedBase);
+                if (dateOk && nameOk) {
+                    log.debug("Upload confirmed; profile shows '{}' updated '{}'", shownName, text);
                     return true;
                 }
             } catch (Exception e) {
@@ -80,7 +89,7 @@ public class ResumePage extends BasePage {
         }
     }
 
-    public boolean isUploadSuccessful() {
-        return waitForUploadConfirmation();
+    public boolean isUploadSuccessful(String expectedFileName) {
+        return waitForUploadConfirmation(expectedFileName);
     }
 }
