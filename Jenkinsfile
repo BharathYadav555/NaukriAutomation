@@ -4,6 +4,9 @@ pipeline {
     environment {
         MVN       = 'C:\\Users\\Bharath Yadav\\tools\\apache-maven-3.9.9\\bin\\mvn.cmd'
         USERS_DIR = 'C:\\NaukriUsers'
+        // Real resume used when a user's .properties file has no 'resume=' line.
+        // Lives OUTSIDE the Jenkins workspace (Resume.pdf is gitignored, so a fresh checkout never has it).
+        DEFAULT_RESUME = 'C:\\Users\\Bharath Yadav\\Documents\\NaukriAutomation\\resumes\\Resume.pdf'
     }
 
     triggers {
@@ -55,7 +58,6 @@ pipeline {
                         bat 'if not exist resumes mkdir resumes'
                         bat 'if not exist screenshots mkdir screenshots'
                         bat 'if not exist reports mkdir reports'
-                        bat 'copy /Y resumes\\CI_SAMPLE_Resume.pdf resumes\\Resume.pdf || echo Resume already in place'
 
                         // Create config.properties from user file (credentials stay in PS, never logged)
                         powershell """
@@ -65,11 +67,25 @@ pipeline {
                                     \$props[\$matches[1].Trim()] = \$matches[2].Trim()
                                 }
                             }
+                            # Pick this user's real resume: 'resume=' in their .properties, else DEFAULT_RESUME
+                            \$resume = \$props['resume']
+                            if (-not \$resume) { \$resume = \$env:DEFAULT_RESUME }
+                            if (-not (Test-Path -LiteralPath \$resume)) {
+                                throw "Resume not found for ${userName}: \$resume"
+                            }
+                            # Stage ONLY that file in a clean folder, so the 'newest PDF' logic
+                            # can never pick CI_SAMPLE_Resume.pdf (the blank CI sample)
+                            \$runDir = Join-Path \$env:WORKSPACE 'run_resume'
+                            if (Test-Path \$runDir) { Remove-Item \$runDir -Recurse -Force }
+                            New-Item -ItemType Directory -Path \$runDir | Out-Null
+                            Copy-Item -LiteralPath \$resume -Destination \$runDir
+                            Write-Host "Resume for ${userName}: \$(Split-Path \$resume -Leaf) (\$((Get-Item -LiteralPath \$resume).Length) bytes)"
+
                             \$ws = \$env:WORKSPACE.Replace('\\', '/')
                             \$config = "naukri.url=https://www.naukri.com`n" +
                                        "naukri.email=\$(\$props['email'])`n" +
                                        "naukri.password=\$(\$props['password'])`n" +
-                                       "resume.folder=\$ws/resumes/`n" +
+                                       "resume.folder=\$ws/run_resume/`n" +
                                        "screenshot.folder=\$ws/screenshots/`n" +
                                        "report.folder=\$ws/reports/`n" +
                                        "wait.explicit.seconds=30`n" +
