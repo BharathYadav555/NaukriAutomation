@@ -10,6 +10,7 @@ import pages.ResumePage;
 import utils.ConfigReader;
 import utils.DriverManager;
 import utils.ExtentReportManager;
+import utils.RunLog;
 
 import java.io.File;
 import java.text.SimpleDateFormat;
@@ -27,6 +28,7 @@ public class ResumeSteps extends BaseTest {
 
     @And("I upload the latest resume from resumes folder")
     public void i_upload_the_latest_resume_from_resumes_folder() {
+        RunLog.begin(5, "Uploading the new resume");
         String folderPath = ConfigReader.getInstance().getProperty("resume.folder");
         File folder = new File(folderPath);
         File[] pdfs = folder.listFiles((dir, name) -> name.toLowerCase().endsWith(".pdf"));
@@ -44,10 +46,14 @@ public class ResumeSteps extends BaseTest {
         resumePage = new ResumePage(DriverManager.getDriver());
         uploadedFileName = newest.getName();
         resumePage.uploadResume(newest.getAbsolutePath());
+        RunLog.ok(5, "New resume sent to Naukri at " + RunLog.time(RunLog.now()) + ": "
+                + newest.getName() + " (" + (newest.length() / 1024) + " KB)");
+        RunLog.detail("Naukri replaces the old resume automatically - no separate delete step");
     }
 
     @Then("the resume should show todays date")
     public void the_resume_should_show_todays_date() {
+        RunLog.begin(6, "Waiting for Naukri to show the new resume with today's date (up to 90s)");
         boolean confirmed = resumePage.isUploadSuccessful(uploadedFileName);
         if (!confirmed) {
             log.error("Upload not confirmed - profile did not show today's date within the timeout");
@@ -57,6 +63,10 @@ public class ResumeSteps extends BaseTest {
                         + "' with today's date within the timeout. "
                         + "Your existing resume is untouched.");
         log.info("Resume upload confirmed: profile shows '{}'", resumePage.getUploadedFileName());
+        java.time.ZonedDateTime confirmedAt = RunLog.now();
+        RunLog.markUploaded(uploadedFileName, confirmedAt);
+        RunLog.ok(6, "Upload confirmed at " + RunLog.time(confirmedAt) + " - profile now shows "
+                + resumePage.getUploadedFileName() + " (" + resumePage.getUpdateDateText() + ")");
         ExtentReportManager.getTest()
                 .pass("Resume updated. Profile now shows: " + resumePage.getUploadedFileName());
     }

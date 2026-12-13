@@ -89,6 +89,15 @@ public class ResumePage extends BasePage {
         }
     }
 
+    /** The "Uploaded on ..." text Naukri shows next to the resume (date only, no time). */
+    public String getUpdateDateText() {
+        try {
+            return getElementText(updateOn).trim();
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
     public boolean isUploadSuccessful(String expectedFileName) {
         return waitForUploadConfirmation(expectedFileName);
     }

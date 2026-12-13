@@ -42,6 +42,12 @@ public final class ConfigReader {
         return value.trim();
     }
 
+    /** Read a property, or return {@code defaultValue} when it is absent or blank. */
+    public String getProperty(String key, String defaultValue) {
+        String value = properties.getProperty(key);
+        return (value == null || value.trim().isEmpty()) ? defaultValue : value.trim();
+    }
+
     /**
      * Read an integer property, falling back to {@code defaultValue} when the key
      * is absent. Used for timing/wait values so older configs without the keys

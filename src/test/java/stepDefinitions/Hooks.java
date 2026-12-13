@@ -11,6 +11,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import utils.DriverManager;
 import utils.ExtentReportManager;
+import utils.RunLog;
 
 import java.util.Base64;
 
@@ -28,7 +29,10 @@ public class Hooks {
     @Before
     public void setUp(Scenario scenario) {
         log.info("===== Starting scenario: {} =====", scenario.getName());
+        RunLog.banner();
+        RunLog.begin(1, "Opening Chrome browser");
         DriverManager.createDriver();
+        RunLog.ok(1, "Chrome browser opened");
         ExtentTest test = ExtentReportManager.createTest(scenario.getName());
         test.info("Browser launched for scenario: " + scenario.getName());
     }
@@ -41,6 +45,7 @@ public class Hooks {
         if (driver != null) {
             if (scenario.isFailed()) {
                 log.error("Scenario FAILED: {}", scenario.getName());
+                RunLog.failCurrentStep();
                 try {
                     byte[] shot = ((TakesScreenshot) driver).getScreenshotAs(OutputType.BYTES);
                     scenario.attach(shot, "image/png", "failure-screenshot");
@@ -61,6 +66,13 @@ public class Hooks {
         }
 
         ExtentReportManager.flush();
-        DriverManager.quitDriver();
+        if (scenario.isFailed() && driver == null) {
+            RunLog.failCurrentStep();
+        }
+        if (driver != null) {
+            DriverManager.quitDriver();
+            RunLog.ok(8, "Browser closed");
+        }
+        RunLog.finish(!scenario.isFailed());
     }
 }

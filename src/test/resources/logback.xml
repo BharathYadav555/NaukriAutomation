@@ -8,6 +8,13 @@
         </encoder>
     </appender>
 
+    <!-- Plain console for the step-by-step messages (utils.RunLog) -->
+    <appender name="PLAIN" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>%msg%n</pattern>
+        </encoder>
+    </appender>
+
     <!-- Rolling file: full detail, one file per day, 10 days retained -->
     <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
         <file>logs/automation.log</file>
@@ -24,6 +31,12 @@
     <logger name="org.openqa.selenium" level="WARN"/>
     <logger name="io.github.bonigarcia" level="WARN"/>
     <logger name="io.cucumber" level="WARN"/>
+
+    <!-- Step-by-step progress lines: plain on screen, also kept in the log file -->
+    <logger name="RUN" level="INFO" additivity="false">
+        <appender-ref ref="PLAIN"/>
+        <appender-ref ref="FILE"/>
+    </logger>
 
     <!-- Our framework code logs at INFO -->
     <logger name="pages" level="INFO"/>

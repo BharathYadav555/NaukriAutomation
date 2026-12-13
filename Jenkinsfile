@@ -1,3 +1,7 @@
+// Counters for the final summary line (script-level so post{} can read them)
+usersTotal = 0
+usersOk = 0
+
 pipeline {
     agent any
 
@@ -25,12 +29,14 @@ pipeline {
             steps {
                 git branch: 'main',
                     url: 'https://github.com/BharathYadav555/NaukriAutomation.git'
+                echo "[JENKINS] Latest code downloaded from GitHub"
             }
         }
 
         stage('Build') {
             steps {
                 bat '"%MVN%" clean compile test-compile -B'
+                echo "[JENKINS] Project compiled successfully"
             }
         }
 
@@ -47,17 +53,23 @@ pipeline {
                         error "No user files found in C:\\NaukriUsers\\ — add at least one .properties file"
                     }
 
-                    userFiles.split('\r?\n').each { filePath ->
+                    def userList = userFiles.split('\r?\n').collect { it.trim() }.findAll { it }
+                    def names = userList.collect { it.tokenize('\\').last().replace('.properties', '') }
+                    echo "[JENKINS] Found ${names.size()} user(s): ${names.join(', ')}"
+
+                    userList.each { filePath ->
                         filePath = filePath.trim()
                         if (!filePath) return
 
                         def userName = filePath.tokenize('\\').last().replace('.properties', '')
+                        usersTotal++
                         echo "====== Processing: ${userName} ======"
 
                         // Setup folders
                         bat 'if not exist resumes mkdir resumes'
                         bat 'if not exist screenshots mkdir screenshots'
                         bat 'if not exist reports mkdir reports'
+                        echo "[${userName}] Working folders ready"
 
                         // Create config.properties from user file (credentials stay in PS, never logged)
                         powershell """
@@ -79,7 +91,8 @@ pipeline {
                             if (Test-Path \$runDir) { Remove-Item \$runDir -Recurse -Force }
                             New-Item -ItemType Directory -Path \$runDir | Out-Null
                             Copy-Item -LiteralPath \$resume -Destination \$runDir
-                            Write-Host "Resume for ${userName}: \$(Split-Path \$resume -Leaf) (\$((Get-Item -LiteralPath \$resume).Length) bytes)"
+                            \$kb = [math]::Round((Get-Item -LiteralPath \$resume).Length / 1KB)
+                            Write-Host "[${userName}] Resume selected: \$(Split-Path \$resume -Leaf) (\$kb KB) from \$resume"
 
                             \$ws = \$env:WORKSPACE.Replace('\\', '/')
                             \$config = "naukri.url=https://www.naukri.com`n" +
@@ -91,13 +104,14 @@ pipeline {
                                        "wait.explicit.seconds=30`n" +
                                        "wait.implicit.seconds=5`n" +
                                        "wait.upload.timeout.seconds=90`n" +
-                                       "wait.poll.interval.millis=1000"
+                                       "wait.poll.interval.millis=1000`n" +
+                                       "history.file=C:/NaukriUsers/history/${userName}_upload_history.log"
                             [System.IO.File]::WriteAllText(
                                 "\$env:WORKSPACE\\src\\test\\resources\\config.properties",
                                 \$config,
                                 [System.Text.UTF8Encoding]::new(\$false)
                             )
-                            Write-Host "Config created for user: ${userName}"
+                            Write-Host "[${userName}] Login settings prepared (password is never printed)"
                         """
 
                         // Run the test and capture result
@@ -118,7 +132,8 @@ pipeline {
                         ).trim()
 
                         if (result == 0) {
-                            echo "SUCCESS for ${userName}"
+                            usersOk++
+                            echo "[${userName}] RESULT: SUCCESS - real resume is live on Naukri (time shown in the STEP lines above)"
                             try {
                                 mail to: notifyEmail,
                                      subject: "✅ Naukri Resume Upload SUCCESS — ${userName} — Build #${env.BUILD_NUMBER}",
@@ -132,11 +147,12 @@ Details : ${env.BUILD_URL}
 
 Your resume is now refreshed and visible to recruiters.
 """
+                                echo "[${userName}] Email sent to ${notifyEmail}"
                             } catch (err) {
-                                echo "WARNING: notification email not sent (${err.getMessage()}). Check Manage Jenkins > System > E-mail Notification."
+                                echo "[${userName}] WARNING: email not sent (${err.getMessage()}). Check Manage Jenkins > System > E-mail Notification."
                             }
                         } else {
-                            echo "FAILED for ${userName}"
+                            echo "[${userName}] RESULT: FAILED - see the STEP ... [FAIL] line above for where it stopped"
                             // returnStatus hides the test failure, so mark the build red explicitly
                             currentBuild.result = 'FAILURE'
                             try {
@@ -152,8 +168,9 @@ Details : ${env.BUILD_URL}
 
 Check the console output for error details.
 """
+                                echo "[${userName}] Email sent to ${notifyEmail}"
                             } catch (err) {
-                                echo "WARNING: notification email not sent (${err.getMessage()}). Check Manage Jenkins > System > E-mail Notification."
+                                echo "[${userName}] WARNING: email not sent (${err.getMessage()}). Check Manage Jenkins > System > E-mail Notification."
                             }
                         }
                     }
@@ -166,13 +183,14 @@ Check the console output for error details.
                 archiveArtifacts artifacts: 'reports/**,screenshots/**,target/surefire-reports/**',
                                  allowEmptyArchive: true,
                                  fingerprint: true
+                echo "[JENKINS] Reports and screenshots saved (see 'Build Artifacts' on the build page)"
             }
         }
     }
 
     post {
         always {
-            echo "Build finished — status: ${currentBuild.currentResult}"
+            echo "[JENKINS] BUILD FINISHED - ${currentBuild.currentResult} (${usersOk} of ${usersTotal} user(s) updated)"
         }
     }
 }
